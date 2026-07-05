@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>🧠 Sentiment140 · Dashboard Analítico</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🧠</text></svg>">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-zoom/2.0.1/chartjs-plugin-zoom.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+
+/* ══════════════════════════════════════════════════════════════
+   SENTIMENT140 — tema "hoja calificada"
+   Papel de cuaderno + tinta azul de bolígrafo + pluma roja de
+   corrección + resaltador verde para hallazgos confirmados.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  --bg:     #eeece3;   /* mesa / fondo de la app — gris-papel, no crema */
+  --panel:  #fbfaf5;   /* hoja — más blanca que el fondo */
+  --border: #d8d3c2;   /* filete de cuaderno */
+  --hover:  #f1efe4;
+  --blue:   #24406b;   /* tinta de bolígrafo — acento primario */
+  --blue2:  #1a3050;   /* tinta oscura, para placas con texto claro */
+  --pos:    #2f6b46;   /* resaltador verde — hallazgo confirmado */
+  --neg:    #b5262a;   /* pluma roja — corrección / alerta */
+  --green:  #2f6b46;
+  --yellow: #a5720f;   /* ámbar de aviso, discreto */
+  --text:   #232722;   /* tinta principal sobre papel */
+  --muted:  #7c7568;
+  --paper:  #24406b;   /* usado para "sellos" oscuros sobre tarjetas claras */
+  --ink:    #fbfaf5;   /* texto claro, para usar sobre placas de tinta oscura */
+  --card-r: 2px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+
+body{
+  background:var(--bg);
+  background-image:
+    linear-gradient(var(--bg) 27px, rgba(36,64,107,.055) 28px);
+  background-size: 100% 28px;
+  color:var(--text);
+  font-family:'IBM Plex Mono',ui-monospace,monospace;
+  font-size:14px;
+  min-height:100vh;
+}
+h1,h2,.kpi-val,.nav-logo h2,.caso-num{font-family:'Fraunces',Georgia,serif}
+
+/* ── Layout ── */
+.layout{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+
+/* ── Sidebar : índice de capítulos, con margen rojo de cuaderno ── */
+nav{background:var(--panel);border-right:1px solid var(--border);padding:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;position:relative}
+nav::after{content:'';position:absolute;top:0;bottom:0;right:34px;width:1px;background:#c8433d;opacity:.45}
+.nav-logo{padding:26px 22px 18px 40px;border-bottom:2px solid var(--border)}
+.nav-logo h2{font-size:1.15rem;font-weight:700;color:var(--blue);letter-spacing:.01em}
+.nav-logo p{font-size:.66rem;color:var(--muted);margin-top:5px;text-transform:uppercase;letter-spacing:.09em}
+.nav-scroll{flex:1;overflow-y:auto;padding:10px 0}
+.nav-item{display:grid;grid-template-columns:30px 1fr;align-items:baseline;gap:10px;padding:11px 22px 11px 40px;cursor:pointer;font-size:.76rem;color:var(--muted);transition:all .12s;letter-spacing:.02em}
+.nav-item .rn{font-family:'Fraunces',Georgia,serif;font-style:italic;font-size:.9rem;color:var(--muted);text-align:right}
+.nav-item:hover{background:var(--hover);color:var(--text)}
+.nav-item.active{background:var(--hover);color:var(--blue);font-weight:600}
+.nav-item.active .rn{color:#c8433d}
+.nav-section{padding:18px 22px 6px 40px;font-size:.62rem;color:var(--muted);text-transform:uppercase;letter-spacing:.14em;border-top:1px solid var(--border);margin-top:6px}
+
+/* ── Main ── */
+main{padding:30px 44px 60px;overflow-y:auto}
+.page{display:none}
+.page.active{display:block;animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+
+/* ── Header de página ── */
+.page-header{margin-bottom:22px;padding-bottom:14px;border-bottom:2px solid var(--blue);display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px}
+.page-header h1{font-size:1.7rem;font-weight:700;color:var(--text)}
+.chapter{font-style:italic;font-weight:500;color:#c8433d;margin-right:8px;font-size:1.3rem}
+.page-header p{font-size:.78rem;color:var(--muted);margin-top:5px;font-style:italic}
+
+/* ── Status bar ── */
+#statusBar{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--border);border-left:3px solid var(--blue);padding:9px 16px;margin-bottom:22px;font-size:.74rem;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--yellow);flex-shrink:0}
+.dot.ok{background:var(--pos)}
+.dot.err{background:var(--neg)}
+
+/* ── KPI grid : sellos de calificación ── */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:26px}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:var(--card-r);padding:16px 18px;position:relative;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.kpi::before{content:'';position:absolute;top:0;left:0;bottom:0;width:3px;background:var(--blue)}
+.kpi.pos::before{background:var(--pos)}
+.kpi.neg::before{background:var(--neg)}
+.kpi.warn::before{background:var(--yellow)}
+.kpi-label{font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.09em;margin-bottom:8px}
+.kpi-val{font-size:2rem;font-weight:700;line-height:1;color:var(--text)}
+.kpi-sub{font-size:.68rem;color:var(--muted);margin-top:6px}
+
+/* ── Cards ── */
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-bottom:16px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--card-r);padding:22px;position:relative;box-shadow:0 1px 2px rgba(30,25,15,.04)}
+.card-title{font-size:.72rem;font-weight:700;color:var(--blue);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px;padding-bottom:10px;border-bottom:1px dashed var(--border);display:flex;align-items:center;gap:9px}
+.tag{display:inline-flex;align-items:center;justify-content:center;background:var(--blue);color:var(--ink);font-size:.6rem;font-weight:700;letter-spacing:.03em;padding:2px 6px;border-radius:1px;transform:rotate(-1.5deg);box-shadow:1px 1px 0 rgba(0,0,0,.12)}
+.card img{width:100%;border-radius:2px;border:1px solid var(--border)}
+.card-img-placeholder{width:100%;aspect-ratio:16/9;background:var(--hover);border-radius:2px;border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.74rem}
+
+/* ── Insight box → nota marginal de corrección (pluma roja / resaltador) ── */
+.insight{position:relative;background:var(--hover);border-radius:0 6px 6px 0;padding:12px 14px 12px 18px;margin-top:14px;font-size:.76rem;color:#4a4638;line-height:1.65;border-left:2px solid var(--blue)}
+.insight::before{content:'✎ nota';position:absolute;top:-9px;left:10px;background:var(--panel);padding:0 6px;font-size:.62rem;color:var(--blue);letter-spacing:.06em;text-transform:uppercase}
+.insight strong{color:var(--blue)}
+.insight.warn{border-left-color:var(--yellow)}
+.insight.warn::before{content:'⚠ atención';color:var(--yellow)}
+.insight.warn strong{color:var(--yellow)}
+.insight.pos{border-left-color:var(--pos)}
+.insight.pos::before{content:'✓ hallazgo';color:var(--pos)}
+.insight.pos strong{color:var(--pos)}
+
+/* ── Tablas : libro de registro ── */
+.tbl{width:100%;border-collapse:collapse;font-size:.75rem}
+.tbl th{background:var(--blue);color:var(--ink);padding:9px 12px;text-align:left;font-size:.66rem;text-transform:uppercase;letter-spacing:.06em}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text);vertical-align:top}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:var(--hover)}
+.badge{display:inline-block;background:var(--blue2);color:var(--ink);padding:2px 9px;border-radius:2px;font-size:.64rem;font-weight:700;letter-spacing:.03em}
+.badge.neg{background:#7a1c1f}
+.badge.pos{background:#1f4a2e}
+
+/* ── Pipeline steps ── */
+.pipeline{display:flex;align-items:center;gap:0;flex-wrap:wrap;margin:14px 0}
+.pipe-step{background:var(--hover);border:1px solid var(--border);border-radius:2px;padding:10px 14px;text-align:center;flex:1;min-width:100px}
+.pipe-step.highlight{border-color:var(--blue);box-shadow:inset 0 0 0 1px rgba(36,64,107,.12)}
+.pipe-step .ps-n{font-size:.58rem;color:var(--blue);font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.pipe-step .ps-t{font-size:.8rem;font-weight:600;margin:3px 0;color:var(--text)}
+.pipe-step .ps-s{font-size:.64rem;color:var(--muted)}
+.pipe-arr{color:var(--blue);padding:0 6px;font-size:1rem;flex-shrink:0}
+
+/* ── Caso card ── */
+.caso-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--card-r);padding:20px;box-shadow:0 1px 2px rgba(30,25,15,.04)}
+.caso-title{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px dashed var(--border)}
+.caso-num{width:30px;height:30px;border:2px solid var(--blue);color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.95rem;flex-shrink:0;border-radius:50%;font-style:italic}
+.caso-num.warn{border-color:var(--yellow);color:var(--yellow)}
+.caso-num.ok{border-color:var(--pos);color:var(--pos)}
+.tweet-box{background:#f4f1e8;border:1px solid var(--border);border-left:2px solid var(--muted);border-radius:0 4px 4px 0;padding:10px 12px;font-size:.75rem;color:#5c5546;margin:7px 0;font-style:italic;line-height:1.55}
+.tweet-box strong{color:var(--text);font-style:normal}
+.stat-row{display:flex;justify-content:space-between;font-size:.73rem;margin:4px 0;padding-bottom:4px;border-bottom:1px dotted var(--border)}
+.stat-k{color:var(--muted)}
+.stat-v{color:var(--text);font-weight:600}
+.stat-v.p{color:var(--pos)}
+.stat-v.n{color:var(--neg)}
+
+/* ── Tareas ── */
+.task-card{background:var(--panel);border:1px solid var(--border);border-radius:var(--card-r);padding:18px;margin-bottom:12px;border-left:3px solid var(--blue);box-shadow:0 1px 2px rgba(30,25,15,.04)}
+.task-id{display:inline-block;background:var(--blue);color:var(--ink);padding:2px 11px;border-radius:2px;font-size:.7rem;font-weight:700;margin-bottom:9px;letter-spacing:.03em}
+.task-text{font-size:.8rem;color:var(--text);line-height:1.65;margin-bottom:7px}
+.task-q{font-size:.73rem;color:var(--muted);font-style:italic}
+
+/* ── Matriz vistas ── */
+.check-y{color:var(--pos);font-weight:700}
+.check-n{color:var(--border)}
+
+/* ── Loading ── */
+.loading{text-align:center;padding:48px;color:var(--muted)}
+.spinner{width:26px;height:26px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:spin .7s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── Charts canvas ── */
+.chart-wrap{position:relative;width:100%}
+
+/* ── Responsive ── */
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  nav{display:none}
+  .grid-2,.grid-3{grid-template-columns:1fr}
+}
+
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ══ SIDEBAR ══ -->
+<nav>
+  <div class="nav-logo">
+    <h2>🧠 Sentiment140</h2>
+    <p>Cuaderno de campo · Evidencia 3</p>
+  </div>
+  <div class="nav-scroll">
+    <div class="nav-section">Índice</div>
+    <div class="nav-item active" onclick="go('overview')"><span class="rn">I</span>📊 Vista general</div>
+    <div class="nav-item" onclick="go('pipeline')"><span class="rn">II</span>⚙️ Pipeline NLP</div>
+    <div class="nav-item" onclick="go('pca')"><span class="rn">III</span>📉 PCA &amp; reducción</div>
+    <div class="nav-item" onclick="go('features')"><span class="rn">IV</span>🧬 Vector de características</div>
+    <div class="nav-item" onclick="go('clustering')"><span class="rn">V</span>🧩 Clustering</div>
+    <div class="nav-item" onclick="go('casos')"><span class="rn">VI</span>🔍 Estudio de casos</div>
+    <div class="nav-item" onclick="go('tareas')"><span class="rn">VII</span>🎯 Tareas analíticas</div>
+    <div class="nav-item" onclick="go('about')"><span class="rn">VIII</span>ℹ️ Acerca del sistema</div>
+  </div>
+</nav>
+
+<!-- ══ MAIN ══ -->
+<main>
+
+  <!-- Status bar -->
+  <div id="statusBar">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusMsg">Conectando con el backend...</span>
+  </div>
+
+  <!-- ════════════════ OVERVIEW ════════════════ -->
+  <div class="page active" id="page-overview">
+    <div class="page-header">
+      <h1><span class="chapter">I</span> 📊 Vista General</h1>
+      <p>Análisis exploratorio del corpus Sentiment140 — 1.6M tweets etiquetados</p>
+    </div>
+    <div class="kpi-grid" id="kpiGrid">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title" style="display:flex;align-items:center;justify-content:space-between">
+          <span><span class="tag">interactivo</span> 🗺️ Proyección PCA 2D</span>
+          <button id="btnResetZoom" style="font-size:.68rem;padding:4px 10px;border:1px solid var(--border);background:#fff;border-radius:6px;cursor:pointer;color:var(--muted)">↺ Reset zoom</button>
+        </div>
+        <div class="chart-wrap" style="height:340px">
+          <canvas id="chartScatter"></canvas>
+        </div>
+        <div id="scatterDetail" style="margin-top:8px;padding:10px 12px;background:var(--card,#f4f8fa);border-radius:8px;font-size:.75rem;color:var(--muted)">
+          Pasa el cursor sobre un punto para ver el tweet · haz clic para fijarlo · rueda del mouse o pellizco = zoom · arrastra = pan
+        </div>
+        <div class="insight"><strong>¿Qué muestra?</strong> Cada punto = 1 tweet en el espacio TF-IDF reducido a 2D. Azul = positivo · Rojo = negativo. El solapamiento central es esperado: solo se captura el 9.37% de varianza. Usa scroll/pellizco para hacer zoom y explorar los bordes del corpus.</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 🌡️ Densidad KDE por clase</div>
+        <div id="fig_kde" class="card-img-placeholder">Cargando...</div>
+        <div class="insight"><strong>¿Por qué?</strong> Con 6,000+ puntos superpuestos el scatter satura. KDE revela dónde se concentra realmente cada clase sin que los puntos se tapen.</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> ☁️ Word clouds por sentimiento</div>
+        <div class="grid-2" style="gap:8px" id="wordclouds">
+          <div id="fig_wc_pos" class="card-img-placeholder">Cargando...</div>
+          <div id="fig_wc_neg" class="card-img-placeholder">Cargando...</div>
+        </div>
+        <div class="insight"><strong>Vocabulario post-preprocesamiento:</strong> love, thank, great (positivos) vs miss, hate, sad (negativos). La lematización consolida formas verbales.</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">chart</span> ⚖️ Distribución de clases</div>
+        <div class="chart-wrap" style="height:200px">
+          <canvas id="chartClases"></canvas>
+        </div>
+        <div class="insight pos"><strong>Dataset balanceado:</strong> misma cantidad de positivos y negativos — garantiza que el modelo no aprenda un sesgo de clase.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════ PIPELINE ════════════════ -->
+  <div class="page" id="page-pipeline">
+    <div class="page-header">
+      <h1><span class="chapter">II</span> ⚙️ Pipeline NLP</h1>
+      <p>Orden de transformaciones — cada paso tiene una razón específica</p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="tag">02</span> 🔧 Pasos del pipeline (orden crítico)</div>
+      <div class="pipeline">
+        <div class="pipe-step highlight"><div class="ps-n">Paso 1</div><div class="ps-t">Contracciones</div><div class="ps-s">can't → cannot</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step"><div class="ps-n">Paso 2</div><div class="ps-t">Ruido</div><div class="ps-s">URLs · @menciones</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step"><div class="ps-n">Paso 3</div><div class="ps-t">Stopwords</div><div class="ps-s">conserva "not"</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step"><div class="ps-n">Paso 4</div><div class="ps-t">Lowercase</div><div class="ps-s">Happy → happy</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step"><div class="ps-n">Paso 5</div><div class="ps-t">Tokenizar</div><div class="ps-s">texto → tokens</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step"><div class="ps-n">Paso 6</div><div class="ps-t">Lematizar</div><div class="ps-s">running → run</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step highlight"><div class="ps-n">Paso 7</div><div class="ps-t">TF-IDF</div><div class="ps-s">N-gram(1,3)</div></div>
+        <div class="pipe-arr">→</div>
+        <div class="pipe-step highlight"><div class="ps-n">Paso 8</div><div class="ps-t">PCA</div><div class="ps-s">539D → 2D</div></div>
+      </div>
+      <div class="insight warn"><strong>¿Por qué el orden importa?</strong> Las contracciones DEBEN expandirse ANTES de limpiar caracteres especiales. Si se limpia primero, "can't" pierde el apóstrofe y queda "cant" (sin sentido). Lematizar va DESPUÉS de tokenizar porque necesita tokens individuales. TF-IDF va ÚLTIMO porque opera sobre el texto ya limpio.</div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">nota</span> 🌱 ¿Por qué lematización y no stemming?</div>
+        <table class="tbl">
+          <thead><tr><th>Palabra</th><th>Stemming</th><th>Lematización ✓</th></tr></thead>
+          <tbody>
+            <tr><td>running</td><td>run</td><td>run</td></tr>
+            <tr><td>better</td><td>better</td><td>good ✓</td></tr>
+            <tr><td>loved</td><td>love</td><td>love</td></tr>
+            <tr><td>missing</td><td>miss</td><td>miss</td></tr>
+            <tr><td>friends</td><td>friend</td><td>friend</td></tr>
+          </tbody>
+        </table>
+        <div class="insight"><strong>Clave:</strong> Stemming no reduce "better" a "good". Lematización sí, porque usa el diccionario. Para análisis de sentimiento esto importa — "better" y "good" son semánticamente equivalentes.</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">nota</span> 🚫 ¿Por qué se conserva &quot;not&quot;?</div>
+        <div style="font-size:.82rem;line-height:1.8;color:var(--text)">
+          <p style="margin-bottom:10px">Si se elimina "not" como stopword:</p>
+          <div class="tweet-box">"I am <strong>not</strong> happy" → "I am happy" ❌<br/>"not good" → "good" ❌</div>
+          <p style="margin:10px 0">Con N-gram(1,3) y "not" conservado:</p>
+          <div class="tweet-box">"not good" → bigrama propio ✓<br/>"not very happy" → trigrama propio ✓</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="filtradoCard">
+      <div class="card-title"><span class="tag">tbl</span> 🧹 Resultados del filtrado</div>
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <!-- ════════════════ PCA ════════════════ -->
+  <div class="page" id="page-pca">
+    <div class="page-header">
+      <h1><span class="chapter">III</span> 📉 PCA & Reducción de Dimensionalidad</h1>
+      <p>Por qué se eligió PCA y qué revela el scree plot</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 📉 Scree plot — varianza por componente</div>
+        <div id="fig_scree" class="card-img-placeholder">Cargando...</div>
+        <div class="insight" id="screeInsight">Cargando datos...</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> ⚡ Loadings PCA</div>
+        <div id="fig_loadings" class="card-img-placeholder">Cargando...</div>
+        <div class="insight"><strong>¿Qué es un loading?</strong> El peso que cada feature TF-IDF tiene en cada componente. Un loading alto en PC1 significa que esa palabra "empuja" al tweet hacia ese extremo del eje.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="tag">tbl</span> 📋 Tabla resumen PCA</div>
+      <div id="pcaTable"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">tbl</span> 🆚 PCA vs t-SNE vs UMAP</div>
+        <table class="tbl">
+          <thead><tr><th>Criterio</th><th>PCA ✓</th><th>t-SNE</th><th>UMAP</th></tr></thead>
+          <tbody>
+            <tr><td>Tipo</td><td style="color:var(--green)">Lineal</td><td>No lineal</td><td>No lineal</td></tr>
+            <tr><td>Determinista</td><td style="color:var(--green)">Sí</td><td>No</td><td>No</td></tr>
+            <tr><td>Loadings interpretables</td><td style="color:var(--green)">Sí</td><td>No</td><td>No</td></tr>
+            <tr><td>Distancias globales</td><td style="color:var(--green)">Preservadas</td><td>No</td><td>Parcial</td></tr>
+            <tr><td>Velocidad</td><td style="color:var(--green)">Muy rápido</td><td>Lento</td><td>Rápido</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">nota</span> ❓ ¿9.37% es un problema?</div>
+        <div class="insight warn" style="margin:0"><strong>No.</strong> Con datos de texto de alta dimensión (539 features TF-IDF), este resultado es esperado y documentado en la literatura. El propósito de la proyección 2D NO es clasificar — para eso se usan las 539 dimensiones completas. El propósito es <strong>explorar visualmente la estructura general</strong>: detectar outliers, clusters temáticos y entender la distribución espacial.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════ FEATURES / VECTOR DE CARACTERÍSTICAS ════════════════ -->
+  <div class="page" id="page-features">
+    <div class="page-header">
+      <h1><span class="chapter">IV</span> 🧬 Vector de Características</h1>
+      <p>Cómo se construyó el vector TF-IDF y por qué se afinó frente a la configuración de fábrica</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag">⚖️</span> Baseline vs. Vector Afinado</div>
+      <div id="vectorCompareTable"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 📐 Comparación cuantitativa</div>
+        <div id="fig_vector_cmp" class="card-img-placeholder">Cargando...</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">🧹</span> ¿Qué se filtra vs. qué se gana?</div>
+        <div id="vectorNotaCard"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 🏆 Top 20 features por peso TF-IDF promedio</div>
+        <div id="fig_top20" class="card-img-placeholder">Cargando...</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">chart</span> 📊 Top 20 — gráfico interactivo</div>
+        <div class="chart-wrap" style="height:340px">
+          <canvas id="chartFeatures"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="tag">tbl</span> 🔢 Top features — tabla con valores reales</div>
+      <table class="tbl" id="featuresTable">
+        <thead><tr><th>#</th><th>Feature</th><th>Peso TF-IDF Promedio</th><th>Tipo</th></tr></thead>
+        <tbody><tr><td colspan="4" style="text-align:center;color:var(--muted)">Cargando...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════════════ CLUSTERING ════════════════ -->
+  <div class="page" id="page-clustering">
+    <div class="page-header">
+      <h1><span class="chapter">V</span> 🧩 Clustering — K-Means vs. Jerárquico</h1>
+      <p>Aplicado sobre la proyección PCA 2D — dos métodos, comparados con métricas reales</p>
+    </div>
+
+    <div class="kpi-grid" id="clusterKpiGrid">
+      <div class="loading"><div class="spinner"></div></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 🎯 K-Means — cluster más puro</div>
+        <div id="fig_kmeans_cluster" class="card-img-placeholder">Cargando...</div>
+        <div class="insight pos"><strong>K-Means</strong> agrupa por cercanía a un centroide — clusters esféricos, rápidos de calcular, pero sensibles a la inicialización aleatoria.</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 🌳 Jerárquico (Ward) — dendrograma</div>
+        <div id="fig_dendrograma" class="card-img-placeholder">Cargando...</div>
+        <div class="insight"><strong>Jerárquico</strong> construye un árbol de fusiones sucesivas — es determinista y revela la estructura anidada, aunque es más costoso computacionalmente.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag">fig</span> 🆚 K-Means vs. Jerárquico — mismo K, lado a lado</div>
+      <div id="fig_kmeans_vs_jer" class="card-img-placeholder">Cargando...</div>
+      <div class="insight" id="clusterCompInsight">Cargando comparación...</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">fig</span> 📐 Método del codo + silueta</div>
+        <div id="fig_elbow" class="card-img-placeholder">Cargando...</div>
+        <div class="insight warn"><strong>¿Por qué K=12?</strong> No es arbitrario — se probó K=2…15 y se eligió el punto donde la inercia deja de caer bruscamente (codo) y el silhouette score se mantiene alto.</div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">tbl</span> 📋 Comparación cuantitativa</div>
+        <div id="clusterCompTable"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="tag">nota</span> ⚖️ K-Means vs. Jerárquico — cuándo usar cada uno</div>
+      <table class="tbl">
+        <thead><tr><th>Criterio</th><th>K-Means</th><th>Jerárquico (Ward)</th></tr></thead>
+        <tbody>
+          <tr><td>Determinista</td><td>No (depende de init aleatoria)</td><td style="color:var(--green);font-weight:700">Sí</td></tr>
+          <tr><td>Forma de clusters</td><td>Esférica (Voronoi)</td><td>Arbitraria, anidada</td></tr>
+          <tr><td>Necesita K de antemano</td><td>Sí</td><td>No — se corta el árbol donde se quiera</td></tr>
+          <tr><td>Costo computacional</td><td style="color:var(--green);font-weight:700">Bajo — escala bien</td><td>Alto — O(n²) o peor</td></tr>
+          <tr><td>Interpretabilidad</td><td>Centroides</td><td style="color:var(--green);font-weight:700">Árbol completo de fusiones</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════════════ CASOS ════════════════ -->
+  <div class="page" id="page-casos">
+    <div class="page-header">
+      <h1><span class="chapter">VI</span> 🔍 Estudio de Casos</h1>
+      <p>3 patrones encontrados en los datos — validación del sistema de visualización</p>
+    </div>
+
+    <!-- Imagen conjunta -->
+    <div class="card" style="margin-bottom:16px">
+      <div class="card-title"><span class="tag">fig</span> 📍 Casos 1 y 2 — proximidad en espacio PCA 2D</div>
+      <div id="fig_casos12" class="card-img-placeholder">Cargando...</div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Caso 1 -->
+      <div class="caso-card">
+        <div class="caso-title">
+          <div class="caso-num">1</div>
+          <div>🔀 <strong>Patrón 1</strong> — Tweets opuestos quedan juntos (T4)</div>
+        </div>
+        <div id="caso1Content"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+      <!-- Caso 2 -->
+      <div class="caso-card">
+        <div class="caso-title">
+          <div class="caso-num">2</div>
+          <div>↔️ <strong>Patrón 2</strong> — Extremos de PC1 son puros (T1+T2)</div>
+        </div>
+        <div id="caso2Content"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Caso 3 -->
+      <div class="caso-card">
+        <div class="caso-title">
+          <div class="caso-num warn">3</div>
+          <div>🚨 <strong>Outlier</strong> — Vocabulario técnico aislado (T3)</div>
+        </div>
+        <div id="caso3Content"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+      <!-- Caso 4 -->
+      <div class="caso-card">
+        <div class="caso-title">
+          <div class="caso-num ok">4</div>
+          <div>🎵 <strong>Patrón 3</strong> — Subcomunidad temática pura (T1)</div>
+        </div>
+        <div id="caso4Content"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- Síntesis -->
+    <div class="card">
+      <div class="card-title"><span class="tag">tbl</span> 🧠 Síntesis — patrones vs tareas analíticas</div>
+      <table class="tbl">
+        <thead><tr><th>Patrón</th><th>Tarea</th><th>Vista principal</th><th>Vista verificación</th><th>Conocimiento extraído</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>P1: Tweets opuestos juntos</td>
+            <td><span class="badge">T4</span></td>
+            <td>Scatterplot + Tooltip</td>
+            <td>Loadings PCA + KDE</td>
+            <td>TF-IDF falla cuando el vocabulario estructural es compartido pero la palabra emocional difiere</td>
+          </tr>
+          <tr>
+            <td>P2: Extremos PC1 puros</td>
+            <td><span class="badge">T1</span> <span class="badge">T2</span></td>
+            <td>Scatterplot + KDE</td>
+            <td>Loadings + Word Clouds</td>
+            <td>PC1 captura polaridad real cuando el vocabulario es emocionalmente homogéneo</td>
+          </tr>
+          <tr>
+            <td>P3: Subcomunidad musical</td>
+            <td><span class="badge">T1</span></td>
+            <td>Scatterplot + Brush + KMeans</td>
+            <td>Word Cloud + Histograma</td>
+            <td>Existen grupos temáticos puros dentro de cada clase — invisible sin clustering</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════════════ TAREAS ════════════════ -->
+  <div class="page" id="page-tareas">
+    <div class="page-header">
+      <h1><span class="chapter">VII</span> 🎯 Tareas Analíticas</h1>
+      <p>Qué quiere descubrir el usuario con cada visualización</p>
+    </div>
+    <div class="task-card">
+      <div class="task-id">T1</div>
+      <div class="task-text"><strong>EXPLORAR</strong> la distribución de tweets positivos y negativos en el espacio TF-IDF proyectado a 2D para detectar regiones de separación y solapamiento entre clases.</div>
+      <div class="task-q">¿Existen regiones donde las clases se separan? ¿Dónde hay mayor ambigüedad léxica?</div>
+    </div>
+    <div class="task-card" style="border-left-color:var(--yellow)">
+      <div class="task-id" style="background:var(--yellow);color:var(--ink)">T2</div>
+      <div class="task-text"><strong>IDENTIFICAR</strong> qué features TF-IDF determinan la posición de cada tweet en PCA, cuantificando el aporte de cada N-grama a los ejes principales.</div>
+      <div class="task-q">¿Qué palabras definen PC1 y PC2? ¿Coinciden con las hipótesis semánticas?</div>
+    </div>
+    <div class="task-card" style="border-left-color:var(--neg)">
+      <div class="task-id" style="background:var(--neg);color:var(--ink)">T3</div>
+      <div class="task-text"><strong>DETECTAR</strong> anomalías en el espacio proyectado — tweets que se alejan de la nube principal — y analizar la causa del aislamiento.</div>
+      <div class="task-q">¿Qué tweets son outliers? ¿Se debe a vocabulario técnico, sarcasmo o preprocesamiento?</div>
+    </div>
+    <div class="task-card" style="border-left-color:var(--green)">
+      <div class="task-id" style="background:var(--green);color:var(--ink)">T4</div>
+      <div class="task-text"><strong>COMPARAR</strong> tweets semánticamente similares con sentimiento opuesto, y tweets con vocabulario divergente, para evaluar las limitaciones de TF-IDF+PCA.</div>
+      <div class="task-q">¿Dónde falla la representación bag-of-words? ¿Qué separa bien y qué no?</div>
+    </div>
+
+    <div class="card" style="margin-top:16px">
+      <div class="card-title"><span class="tag">tbl</span> 📐 Matriz vistas vs tareas</div>
+      <table class="tbl">
+        <thead><tr><th>Vista</th><th>T1</th><th>T2</th><th>T3</th><th>T4</th><th>Interacciones</th></tr></thead>
+        <tbody>
+          <tr><td>Scatterplot PCA 2D</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-y">✓</td><td class="check-y">✓</td><td>Zoom, Pan, Tooltip, Brush</td></tr>
+          <tr><td>Mapa densidad KDE</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-n">·</td><td>Hover</td></tr>
+          <tr><td>Loadings PCA</td><td class="check-n">·</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-y">✓</td><td>Filtro por componente</td></tr>
+          <tr><td>Word Clouds</td><td class="check-n">·</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-n">·</td><td>Visual</td></tr>
+          <tr><td>Top 20 Features TF-IDF</td><td class="check-n">·</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-n">·</td><td>Visual + Interactivo</td></tr>
+          <tr><td>Scree Plot PCA</td><td class="check-y">✓</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-n">·</td><td>Visual</td></tr>
+          <tr><td>Caso 1 (cercanos)</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-y">✓</td><td>Tooltip</td></tr>
+          <tr><td>Caso 2 (lejanos)</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-y">✓</td><td>Tooltip</td></tr>
+          <tr><td>Caso 3 (outlier)</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-y">✓</td><td class="check-n">·</td><td>Highlight</td></tr>
+          <tr><td>Caso 4 (cluster KMeans)</td><td class="check-y">✓</td><td class="check-n">·</td><td class="check-n">·</td><td class="check-n">·</td><td>Brush simulado</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ════════════════ ABOUT ════════════════ -->
+  <div class="page" id="page-about">
+    <div class="page-header">
+      <h1><span class="chapter">VIII</span> ℹ️ Acerca del Sistema</h1>
+      <p>Arquitectura, datos y cómo correr el pipeline</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span class="tag">03</span> 🏗️ Arquitectura</div>
+        <div class="pipeline" style="flex-direction:column;gap:8px;align-items:stretch">
+          <div class="pipe-step highlight" style="text-align:left;display:flex;justify-content:space-between">
+            <div><div class="ps-n">Frontend</div><div class="ps-t">HTML + CSS + Chart.js</div><div class="ps-s">Este dashboard · Puerto 5000</div></div>
+            <span class="tag">ui</span>
+          </div>
+          <div style="text-align:center;color:var(--blue);font-size:.8rem">⇅ HTTP / JSON (fetch API)</div>
+          <div class="pipe-step highlight" style="text-align:left;display:flex;justify-content:space-between">
+            <div><div class="ps-n">Backend</div><div class="ps-t">Flask + Python</div><div class="ps-s">app.py · /api/results · /api/figs</div></div>
+            <span class="tag">api</span>
+          </div>
+          <div style="text-align:center;color:var(--blue);font-size:.8rem">⇅ Archivos locales</div>
+          <div class="pipe-step" style="text-align:left;display:flex;justify-content:space-between">
+            <div><div class="ps-n">Datos</div><div class="ps-t">CSV + results.json + figs/</div><div class="ps-s">pipeline_sentiment140.py genera todo</div></div>
+            <span class="tag">csv</span>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title"><span class="tag">04</span> 🚀 Cómo correr</div>
+        <div style="font-size:.8rem;line-height:1.8;color:var(--text)">
+          <p style="color:var(--muted);margin-bottom:10px">1. Pon el CSV en la carpeta correcta:</p>
+          <div class="tweet-box" style="font-family:monospace;font-style:normal">data/training.1600000.processed.noemoticon.csv</div>
+          <p style="color:var(--muted);margin:10px 0">2. Instalar dependencias:</p>
+          <div class="tweet-box" style="font-family:monospace;font-style:normal">pip install flask flask-cors scikit-learn<br/>scipy numpy pandas matplotlib</div>
+          <p style="color:var(--muted);margin:10px 0">3. Levantar el servidor:</p>
+          <div class="tweet-box" style="font-family:monospace;font-style:normal">cd backend<br/>python app.py</div>
+          <p style="color:var(--muted);margin:10px 0">4. Abrir en el navegador:</p>
+          <div class="tweet-box" style="font-family:monospace;font-style:normal;color:var(--blue)">http://localhost:5000</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="tag">tbl</span> 🔌 Endpoints API</div>
+      <table class="tbl">
+        <thead><tr><th>Método</th><th>Endpoint</th><th>Descripción</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge">GET</span></td><td>/api/status</td><td>Estado del backend: CSV listo, resultados, figuras</td></tr>
+          <tr><td><span class="badge">GET</span></td><td>/api/results</td><td>JSON completo con todos los resultados del pipeline</td></tr>
+          <tr><td><span class="badge">GET</span></td><td>/api/figs/&lt;nombre&gt;.png</td><td>Imágenes generadas por el pipeline</td></tr>
+          <tr><td><span class="badge pos">POST</span></td><td>/api/run</td><td>Ejecuta el pipeline completo con el CSV real</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+const API = "http://localhost:5000";
+
+// ── Navegación ────────────────────────────────────────────────────────
+function go(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+  document.getElementById("page-" + id).classList.add("active");
+  event.currentTarget.classList.add("active");
+}
+
+// ── Figuras ───────────────────────────────────────────────────────────
+function loadFig(elementId, filename) {
+  const el = document.getElementById(elementId);
+  if (!el) return;
+  const img = document.createElement("img");
+  img.src = `${API}/api/figs/${filename}`;
+  img.alt = filename;
+  img.style.width = "100%";
+  img.style.borderRadius = "8px";
+  img.style.border = "1px solid var(--border)";
+  img.onerror = () => { el.textContent = "⚠️ Figura no disponible — corre el pipeline primero"; };
+  img.onload = () => { el.innerHTML = ""; el.appendChild(img); };
+}
+
+// ── Status ────────────────────────────────────────────────────────────
+async function checkStatus() {
+  const dot = document.getElementById("statusDot");
+  const msg = document.getElementById("statusMsg");
+  try {
+    const r = await fetch(`${API}/api/status`);
+    const d = await r.json();
+    dot.className = "dot ok";
+    msg.textContent = d.csv_listo
+      ? `✓ Backend conectado · CSV listo · ${d.figuras} figuras disponibles`
+      : `⚠️ Backend conectado · CSV no encontrado en: ${d.csv_esperado}`;
+  } catch {
+    dot.className = "dot err";
+    msg.textContent = "✗ Backend no disponible — ¿corriste python app.py?";
+  }
+}
+
+// ── Datos ─────────────────────────────────────────────────────────────
+let DATA = null;
+async function loadData() {
+  try {
+    const r = await fetch(`${API}/api/results`);
+    DATA = await r.json();
+    if (DATA.error) throw new Error(DATA.error);
+    renderAll();
+  } catch(e) {
+    document.getElementById("kpiGrid").innerHTML =
+      `<div class="insight warn" style="grid-column:1/-1"><strong>Error:</strong> ${e.message}</div>`;
+  }
+}
+
+function renderAll() {
+  renderKPIs();
+  renderChartClases();
+  renderChartFeatures();
+  renderFeaturesTable();
+  renderPCATable();
+  renderCasos();
+  renderFiltrado();
+  renderVectorComparison();
+  renderClustering();
+  renderScatterInteractive();
+  // Cargar todas las figuras
+  loadFig("fig_kde",       "04_kde_density.png");
+  loadFig("fig_wc_pos",    "06_wordcloud_pos.png");
+  loadFig("fig_wc_neg",    "06_wordcloud_neg.png");
+  loadFig("fig_scree",     "02_scree_plot.png");
+  loadFig("fig_loadings",  "05_loadings_pca.png");
+  loadFig("fig_top20",     "01_top20_features.png");
+  loadFig("fig_casos12",   "07_casos_1_2.png");
+  loadFig("fig_vector_cmp",       "14_vector_caracteristicas.png");
+  loadFig("fig_kmeans_cluster",   "08_caso4_cluster.png");
+  loadFig("fig_dendrograma",      "10_dendrograma.png");
+  loadFig("fig_kmeans_vs_jer",    "11_kmeans_vs_jerarquico.png");
+  loadFig("fig_elbow",            "12_elbow_silhouette.png");
+}
+
+// ── KPIs ──────────────────────────────────────────────────────────────
+function renderKPIs() {
+  const d = DATA;
+  const total = (d.distribucion_clases.negativo || 0) + (d.distribucion_clases.positivo || 0);
+  document.getElementById("kpiGrid").innerHTML = `
+    <div class="kpi"><div class="kpi-label">Tweets analizados</div><div class="kpi-val">${total.toLocaleString()}</div><div class="kpi-sub">Muestra estratificada Sentiment140</div></div>
+    <div class="kpi pos"><div class="kpi-label">Positivos</div><div class="kpi-val" style="color:var(--pos)">${d.distribucion_clases.positivo.toLocaleString()}</div><div class="kpi-sub">${((d.distribucion_clases.positivo/total)*100).toFixed(1)}% del total</div></div>
+    <div class="kpi neg"><div class="kpi-label">Negativos</div><div class="kpi-val" style="color:var(--neg)">${d.distribucion_clases.negativo.toLocaleString()}</div><div class="kpi-sub">${((d.distribucion_clases.negativo/total)*100).toFixed(1)}% del total</div></div>
+    <div class="kpi"><div class="kpi-label">Features TF-IDF</div><div class="kpi-val">${d.matriz_tfidf_shape[1]}</div><div class="kpi-sub">N-gram(1,3) post-limpieza</div></div>
+    <div class="kpi warn"><div class="kpi-label">Varianza PC1+PC2</div><div class="kpi-val" style="color:var(--yellow)">${d.pca_2d["total_var_%"]}%</div><div class="kpi-sub">PC1: ${d.pca_2d["pc1_var_%"]}% · PC2: ${d.pca_2d["pc2_var_%"]}%</div></div>
+    <div class="kpi"><div class="kpi-label">Comp. para 80%</div><div class="kpi-val">${d.pca_scree["componentes_para_80%"]}</div><div class="kpi-sub">Alta dimensionalidad confirmada</div></div>
+  `;
+}
+
+// ── Chart clases ──────────────────────────────────────────────────────
+// ── Scatterplot PCA 2D interactivo (zoom, pan, tooltip, clic para fijar) ──
+let scatterChartInstance = null;
+function truncar(t, n = 140) {
+  t = String(t || "");
+  return t.length <= n ? t : t.slice(0, n) + "…";
+}
+function renderScatterInteractive() {
+  const ctx = document.getElementById("chartScatter");
+  const detailBox = document.getElementById("scatterDetail");
+  if (!ctx || !DATA || !DATA.puntos) return;
+
+  const pos = [], neg = [];
+  DATA.puntos.forEach(p => {
+    const row = { x: p.x, y: p.y, _text: p.text, _id: p.id, _cluster: p.cluster_kmeans };
+    (p.label === 1 ? pos : neg).push(row);
+  });
+
+  if (scatterChartInstance) scatterChartInstance.destroy();
+
+  scatterChartInstance = new Chart(ctx, {
+    type: "scatter",
+    data: {
+      datasets: [
+        { label: "Positivo", data: pos, backgroundColor: "#24406bcc", pointRadius: 2.4, pointHoverRadius: 6 },
+        { label: "Negativo", data: neg, backgroundColor: "#b5262acc", pointRadius: 2.4, pointHoverRadius: 6 },
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      animation: false,
+      parsing: false,
+      plugins: {
+        legend: { position: "top", labels: { color: "#4a4438", font: { size: 11 } } },
+        tooltip: {
+          callbacks: {
+            title: (items) => items[0].dataset.label,
+            label: (item) => truncar(item.raw._text, 120),
+          },
+          backgroundColor: "#2a2a28", titleColor: "#fff", bodyColor: "#e8e4d8",
+          padding: 10, displayColors: true, maxWidth: 320,
+        },
+        zoom: {
+          pan: { enabled: true, mode: "xy" },
+          zoom: { wheel: { enabled: true }, pinch: { enabled: true }, mode: "xy" },
+        },
+      },
+      scales: {
+        x: { title: { display: true, text: "PC1", color: "#7c7568" }, grid: { color: "#e5e0d0" }, ticks: { color: "#7c7568" } },
+        y: { title: { display: true, text: "PC2", color: "#7c7568" }, grid: { color: "#e5e0d0" }, ticks: { color: "#7c7568" } },
+      },
+      onClick: (evt, elements) => {
+        if (!elements.length || !detailBox) return;
+        const el = elements[0];
+        const ds = scatterChartInstance.data.datasets[el.datasetIndex];
+        const p = ds.data[el.index];
+        detailBox.innerHTML =
+          `<strong style="color:${ds.label === "Positivo" ? "#24406b" : "#b5262a"}">📌 Tweet #${p._id} — ${ds.label}</strong>
+           <div style="margin-top:6px;color:var(--ink,#333)">"${p._text}"</div>
+           <div style="margin-top:6px;font-size:.68rem">PC1=${p.x.toFixed(4)} · PC2=${p.y.toFixed(4)} · cluster K-Means=${p._cluster}</div>`;
+      },
+    }
+  });
+
+  const btn = document.getElementById("btnResetZoom");
+  if (btn) btn.onclick = () => scatterChartInstance && scatterChartInstance.resetZoom();
+}
+
+function renderChartClases() {
+  const ctx = document.getElementById("chartClases");
+  if (!ctx || !DATA) return;
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: ["Negativo", "Positivo"],
+      datasets: [{ data: [DATA.distribucion_clases.negativo, DATA.distribucion_clases.positivo],
+        backgroundColor: ["#b5262a33","#24406b33"],
+        borderColor: ["#b5262a","#24406b"], borderWidth: 2, borderRadius: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: "#d8d3c2" }, ticks: { color: "#7c7568" } },
+        x: { grid: { display: false }, ticks: { color: "#7c7568" } }
+      }
+    }
+  });
+}
+
+// ── Chart features ────────────────────────────────────────────────────
+function renderChartFeatures() {
+  const ctx = document.getElementById("chartFeatures");
+  if (!ctx || !DATA) return;
+  const top10 = DATA.top20_features.slice(0, 10);
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: top10.map(f => f[0]),
+      datasets: [{ data: top10.map(f => f[1]),
+        backgroundColor: "#24406b33", borderColor: "#24406b",
+        borderWidth: 2, borderRadius: 2 }]
+    },
+    options: {
+      indexAxis: "y", responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: "#d8d3c2" }, ticks: { color: "#7c7568" } },
+        y: { grid: { display: false }, ticks: { color: "#232722", font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+// ── Tabla features ────────────────────────────────────────────────────
+function renderFeaturesTable() {
+  const types = { "today":"neutro","love":"pos","feel":"emocional","go":"neutro","miss":"neg",
+    "good":"pos","you":"neutro","great":"pos","tir":"neg","day":"neutro","work":"neutro",
+    "not":"negación","really":"intensificador","hate":"neg","sad":"neg",
+    "go work":"bigrama","mood":"emocional","sick":"neg","cannot":"negación","lol":"neutro" };
+  const tbody = document.querySelector("#featuresTable tbody");
+  tbody.innerHTML = DATA.top20_features.map((f,i) => {
+    const tipo = types[f[0]] || "feature";
+    const col = tipo==="pos"?"var(--pos)":tipo==="neg"?"var(--neg)":tipo==="negación"?"var(--yellow)":"var(--muted)";
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td><strong>${f[0]}</strong></td>
+      <td>${f[1].toFixed(5)}</td>
+      <td><span style="color:${col};font-size:.72rem;font-weight:600">${tipo}</span></td>
+    </tr>`;
+  }).join("");
+}
+
+// ── Tabla PCA ─────────────────────────────────────────────────────────
+function renderPCATable() {
+  const d = DATA;
+  document.getElementById("pcaTable").innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>Métrica</th><th>Valor</th><th>Interpretación</th></tr></thead>
+      <tbody>
+        <tr><td>PC1 — varianza explicada</td><td style="color:var(--blue);font-weight:700">${d.pca_2d["pc1_var_%"]}%</td><td>Carga en: go, work, today (neg) vs friend, amaz, birthday (pos)</td></tr>
+        <tr><td>PC2 — varianza explicada</td><td style="color:var(--blue);font-weight:700">${d.pca_2d["pc2_var_%"]}%</td><td>Carga en: hate, not, feel (neg) vs work today, love (pos)</td></tr>
+        <tr><td>PC1 + PC2 acumulado</td><td style="color:var(--yellow);font-weight:700">${d.pca_2d["total_var_%"]}%</td><td>Solo el ${d.pca_2d["total_var_%"]}% de la información total</td></tr>
+        <tr><td>Componentes para 50%</td><td>${d.pca_scree["componentes_para_50%"]}</td><td>Se necesitan ${d.pca_scree["componentes_para_50%"]} componentes para la mitad de la varianza</td></tr>
+        <tr><td>Componentes para 80%</td><td>${d.pca_scree["componentes_para_80%"]}</td><td>Confirma espacio intrínsecamente de alta dimensión</td></tr>
+        <tr><td>Varianza acumulada (50 comp.)</td><td style="color:var(--green);font-weight:700">${d.pca_scree["varianza_acumulada_50_comp_%"]}%</td><td>50 componentes capturan casi toda la varianza útil</td></tr>
+        <tr><td>Tweets en la muestra</td><td>${d.pca_2d.n_muestra.toLocaleString()}</td><td>Muestra aleatoria estratificada</td></tr>
+      </tbody>
+    </table>`;
+  document.getElementById("screeInsight").innerHTML =
+    `<strong>Lectura:</strong> PC1 explica ${d.pca_2d["pc1_var_%"]}%, PC2 explica ${d.pca_2d["pc2_var_%"]}%. Juntos apenas ${d.pca_2d["total_var_%"]}%. Para llegar al 50% se necesitan <strong>${d.pca_scree["componentes_para_50%"]} componentes</strong>; para el 80%, <strong>${d.pca_scree["componentes_para_80%"]} componentes</strong>.`;
+}
+
+// ── Casos ─────────────────────────────────────────────────────────────
+function renderCasos() {
+  const c1 = DATA.caso1_puntos_cercanos;
+  const c2 = DATA.caso2_puntos_lejanos;
+  const c3 = DATA.caso3_outlier;
+  const c4 = DATA.caso4_cluster;
+
+  document.getElementById("caso1Content").innerHTML = `
+    <div class="tweet-box"><strong>Tweet A (${c1.label_A ? '<span style="color:var(--pos)">&#9679; positivo</span>' : '<span style="color:var(--neg)">&#9679; negativo</span>'}):</strong><br/>"${c1.tweet_A}"</div>
+    <div class="tweet-box"><strong>Tweet B (${c1.label_B ? '<span style="color:var(--pos)">&#9679; positivo</span>' : '<span style="color:var(--neg)">&#9679; negativo</span>'}):</strong><br/>"${c1.tweet_B}"</div>
+    <div class="stat-row"><span class="stat-k">Texto limpio A</span><span class="stat-v">${c1.texto_limpio_A}</span></div>
+    <div class="stat-row"><span class="stat-k">Texto limpio B</span><span class="stat-v">${c1.texto_limpio_B}</span></div>
+    <div class="stat-row"><span class="stat-k">Coordenadas A</span><span class="stat-v">(${c1.PC1_A}, ${c1.PC2_A})</span></div>
+    <div class="stat-row"><span class="stat-k">Coordenadas B</span><span class="stat-v">(${c1.PC1_B}, ${c1.PC2_B})</span></div>
+    <div class="stat-row"><span class="stat-k">Distancia euclidiana 2D</span><span class="stat-v p">${c1.distancia_euclidiana}</span></div>
+    <div class="insight"><strong>¿Por qué tan cerca?</strong> Comparten tokens clave (love, go, today). La diferencia semántica está en dimensiones que PC1+PC2 no captura — limitación central de TF-IDF bag-of-words.</div>`;
+
+  document.getElementById("caso2Content").innerHTML = `
+    <div class="tweet-box"><strong>Tweet A (<span style="color:var(--pos)">&#9679; positivo</span>):</strong><br/>"${c2.tweet_A}"</div>
+    <div class="tweet-box"><strong>Tweet B (<span style="color:var(--neg)">&#9679; negativo</span>):</strong><br/>"${c2.tweet_B}"</div>
+    <div class="stat-row"><span class="stat-k">PC1_A / PC1_B</span><span class="stat-v">${c2.PC1_A} / ${c2.PC1_B}</span></div>
+    <div class="stat-row"><span class="stat-k">PC2_A / PC2_B</span><span class="stat-v">${c2.PC2_A} / ${c2.PC2_B}</span></div>
+    <div class="stat-row"><span class="stat-k">Distancia euclidiana 2D</span><span class="stat-v n">${c2.distancia_euclidiana}</span></div>
+    <div class="insight pos"><strong>¿Por qué tan lejos?</strong> Vocabularios completamente opuestos: (amazing, love, great, birthday) vs (miss, go, work, today). PC1 captura la polaridad extrema correctamente.</div>`;
+
+  document.getElementById("caso3Content").innerHTML = `
+    <div class="tweet-box"><strong>Tweet (${c3.label ? '<span style="color:var(--pos)">&#9679; positivo</span>' : '<span style="color:var(--neg)">&#9679; negativo</span>'}):</strong><br/>"${c3.tweet}"</div>
+    <div class="tweet-box"><strong>Texto limpio:</strong> "${c3.texto_limpio}"</div>
+    <div class="stat-row"><span class="stat-k">Coordenadas (PC1, PC2)</span><span class="stat-v">(${c3.PC1}, ${c3.PC2})</span></div>
+    <div class="stat-row"><span class="stat-k">Dist. vecino más cercano</span><span class="stat-v n">${c3.distancia_vecino_mas_cercano}</span></div>
+    <div class="insight warn"><strong>Causa:</strong> Vocabulario técnico rarísimo ("bi-quadrofibulator") que aparece solo 1 vez en el corpus → vector TF-IDF con peso altísimo en dimensión vacía → aislado en 2D.<br/><strong>Acción:</strong> Aumentar min_df para ignorar términos con frecuencia documental &lt; 5.</div>`;
+
+  document.getElementById("caso4Content").innerHTML = `
+    <div class="stat-row"><span class="stat-k">Cluster ID</span><span class="stat-v">${c4.cluster_id}</span></div>
+    <div class="stat-row"><span class="stat-k">Tamaño</span><span class="stat-v p">${c4.tamano} tweets</span></div>
+    <div class="stat-row"><span class="stat-k">% Positivos</span><span class="stat-v p">${c4.pct_positivos}%</span></div>
+    <div class="stat-row"><span class="stat-k">% Intrusos negativos</span><span class="stat-v">${c4.pct_negativos_intrusos}%</span></div>
+    <div class="stat-row"><span class="stat-k">Centro (PC1, PC2)</span><span class="stat-v">(${c4.centro_PC1}, ${c4.centro_PC2})</span></div>
+    <div class="stat-row"><span class="stat-k">Vocabulario top</span><span class="stat-v" style="font-size:.7rem;text-align:right">${c4.vocabulario_top.slice(0,5).join(", ")}</span></div>
+    <div class="insight pos"><strong>Subcomunidad musical:</strong> K-Means identifica 410 tweets sobre canciones/actividades musicales con 100% pureza positiva. La representación no es solo binaria — hay estructura interna dentro de cada clase.</div>`;
+}
+
+// ── Filtrado ──────────────────────────────────────────────────────────
+function renderFiltrado() {
+  const f = DATA.filtrado_vacios;
+  document.getElementById("filtradoCard").innerHTML = `
+    <div class="card-title"><span class="tag">tbl</span> 🧹 Resultados del filtrado post-preprocesamiento</div>
+    <table class="tbl">
+      <thead><tr><th>Métrica</th><th>Valor</th></tr></thead>
+      <tbody>
+        <tr><td>Tweets antes del filtrado</td><td>${f.antes.toLocaleString()}</td></tr>
+        <tr><td>Tweets eliminados (vacíos)</td><td style="color:var(--neg)">${f.eliminados}</td></tr>
+        <tr><td>Tweets finales</td><td style="color:var(--green);font-weight:700">${f.despues.toLocaleString()}</td></tr>
+        <tr><td>Causa de eliminación</td><td>Tweets que contenían solo URLs o @menciones — quedaron vacíos tras el preprocesamiento</td></tr>
+      </tbody>
+    </table>`;
+}
+
+// ── Vector de características (baseline vs afinado) ────────────────────
+function renderVectorComparison() {
+  const vc = DATA.vector_caracteristicas;
+  if (!vc) return;
+  const b = vc.baseline, a = vc.afinado;
+  document.getElementById("vectorCompareTable").innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>Parámetro</th><th>⚪ Baseline</th><th>✅ Afinado</th></tr></thead>
+      <tbody>
+        <tr><td>Configuración</td><td style="font-size:.7rem">${b.config}</td><td style="font-size:.7rem;color:var(--blue);font-weight:600">${a.config}</td></tr>
+        <tr><td>N-gram range</td><td>${b.ngram_range}</td><td style="color:var(--blue);font-weight:700">${a.ngram_range}</td></tr>
+        <tr><td>min_df</td><td>${b.min_df}</td><td style="color:var(--blue);font-weight:700">${a.min_df}</td></tr>
+        <tr><td>sublinear_tf</td><td>${b.sublinear_tf}</td><td style="color:var(--blue);font-weight:700">${a.sublinear_tf}</td></tr>
+        <tr><td>max_features</td><td>${b.max_features}</td><td style="color:var(--blue);font-weight:700">${a.max_features}</td></tr>
+        <tr><td>Tamaño del vocabulario</td><td>${b.vocab_size.toLocaleString()}</td><td style="color:var(--blue);font-weight:700">${a.vocab_size.toLocaleString()}</td></tr>
+        <tr><td>Forma de la matriz</td><td>${b.matrix_shape.join(' × ')}</td><td style="color:var(--blue);font-weight:700">${a.matrix_shape.join(' × ')}</td></tr>
+        <tr><td>Sparsity</td><td>${b["sparsity_%"]}%</td><td style="color:var(--blue);font-weight:700">${a["sparsity_%"]}%</td></tr>
+        <tr><td>Promedio no-ceros / tweet</td><td>${b.avg_nnz_doc}</td><td style="color:var(--blue);font-weight:700">${a.avg_nnz_doc}</td></tr>
+      </tbody>
+    </table>`;
+
+  const dirEmoji = vc.direccion_delta === "ampliacion" ? "📈" : "📉";
+  document.getElementById("vectorNotaCard").innerHTML = `
+    <div class="stat-row"><span class="stat-k">Cambio de vocabulario</span><span class="stat-v" style="color:var(--blue)">${dirEmoji} ${vc["delta_vocab_%"]}%</span></div>
+    <div style="margin:10px 0"><strong style="font-size:.72rem;color:var(--neg)">🧹 Ruido descartado (ejemplos):</strong><br/>
+      <span style="font-size:.72rem;color:var(--muted)">${vc.ruido_eliminado_ejemplos.join(", ")}</span></div>
+    <div style="margin:10px 0"><strong style="font-size:.72rem;color:var(--pos)">✨ N-gramas nuevos ganados (ejemplos):</strong><br/>
+      <span style="font-size:.72rem;color:var(--muted)">${vc.ngramas_nuevos_ejemplos.join(", ")}</span></div>
+    <div class="insight warn" style="margin-top:12px"><strong>Nota sobre el corpus:</strong> ${vc.nota_corpus}</div>`;
+}
+
+// ── Clustering (K-Means vs Jerárquico) ──────────────────────────────────
+function renderClustering() {
+  const cmp = DATA.comparacion_clustering;
+  const es = DATA.elbow_silhouette;
+  if (!cmp) return;
+
+  const ganador = cmp.metodo_mas_separado === "kmeans" ? "K-Means" : "Jerárquico";
+  const ganadorEmoji = cmp.metodo_mas_separado === "kmeans" ? "🎯" : "🌳";
+
+  document.getElementById("clusterKpiGrid").innerHTML = `
+    <div class="kpi"><div class="kpi-label">🔢 K elegido</div><div class="kpi-val">${cmp.k}</div><div class="kpi-sub">Justificado por codo + silueta</div></div>
+    <div class="kpi ${cmp.metodo_mas_separado==='kmeans'?'pos':''}"><div class="kpi-label">🎯 Silhouette K-Means</div><div class="kpi-val">${cmp.silhouette_kmeans}</div><div class="kpi-sub">Sobre proyección PCA 2D</div></div>
+    <div class="kpi ${cmp.metodo_mas_separado==='jerarquico'?'pos':''}"><div class="kpi-label">🌳 Silhouette Jerárquico</div><div class="kpi-val">${cmp.silhouette_jerarquico}</div><div class="kpi-sub">Linkage = Ward</div></div>
+    <div class="kpi pos"><div class="kpi-label">🏆 Más separado</div><div class="kpi-val" style="font-size:1.3rem">${ganadorEmoji} ${ganador}</div><div class="kpi-sub">Mayor silhouette score</div></div>
+  `;
+
+  document.getElementById("clusterCompInsight").innerHTML =
+    `<strong>Lectura:</strong> con el mismo K=${cmp.k}, ${ganador} logra mejor separación (silhouette ${cmp.metodo_mas_separado==='kmeans'?cmp.silhouette_kmeans:cmp.silhouette_jerarquico}). Ambos parten de la misma proyección PCA 2D, así que la diferencia viene puramente del algoritmo de agrupamiento.`;
+
+  document.getElementById("clusterCompTable").innerHTML = `
+    <table class="tbl">
+      <thead><tr><th>Método</th><th>Silhouette</th><th>Determinista</th></tr></thead>
+      <tbody>
+        <tr><td>🎯 K-Means</td><td style="${cmp.metodo_mas_separado==='kmeans'?'color:var(--green);font-weight:700':''}">${cmp.silhouette_kmeans}</td><td>No</td></tr>
+        <tr><td>🌳 Jerárquico (Ward)</td><td style="${cmp.metodo_mas_separado==='jerarquico'?'color:var(--green);font-weight:700':''}">${cmp.silhouette_jerarquico}</td><td style="color:var(--green);font-weight:700">Sí</td></tr>
+      </tbody>
+    </table>`;
+}
+
+// ── Init ─────────────────────────────────────────────────────────────
+checkStatus();
+loadData();
+</script>
+</body>
+</html>

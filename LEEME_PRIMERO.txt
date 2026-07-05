@@ -1,0 +1,39 @@
+PROYECTO SENTIMENT140 — CÓMO LEVANTARLO
+========================================
+
+ESTRUCTURA (no mover archivos de carpeta o se rompen las rutas):
+proyecto_final/
+  dashboard/           <- backend Flask + pipeline
+    app.py
+    pipeline_sentiment140.py
+    results.json       <- ya generado, con datos de ejemplo
+  figs/                <- imágenes ya generadas (las usa el dashboard)
+  frontend/            <- interfaz (index.html)
+  data/                <- (opcional) pon aquí tu CSV real de Kaggle
+  Paper_Sentiment140.docx
+
+PASOS PARA CORRERLO:
+1) Abre una terminal en la carpeta "dashboard".
+2) Instala dependencias (una sola vez):
+     pip install flask flask-cors pandas numpy scikit-learn scipy matplotlib --break-system-packages
+   (si no usas --break-system-packages en tu compu, solo usa: pip install flask flask-cors pandas numpy scikit-learn scipy matplotlib)
+3) Corre el servidor:
+     python app.py
+4) Abre en el navegador:
+     http://localhost:5000
+
+YA FUNCIONA con los datos de ejemplo (results.json incluido).
+Si quieres usar el CSV REAL de Kaggle (sentiment140):
+  - Ponlo en la carpeta "dashboard" con el nombre "sentiment140.csv"
+    (o cambia DATA_PATH dentro de pipeline_sentiment140.py)
+  - Desde el dashboard en el navegador, dale al botón "Correr pipeline"
+    (o corre a mano: python pipeline_sentiment140.py dentro de dashboard/)
+  - Esto reescribe results.json y las imágenes de figs/ con tus datos reales.
+
+CÓMO PONER LAS IMÁGENES EN EL POWERPOINT:
+Ya viene un PPTX armado en esta misma carpeta: Presentacion_Sentiment140.pptx
+con las imágenes de figs/ ya insertadas y listas para exponer.
+Si quieres cambiar/agregar una imagen tú mismo en PowerPoint:
+  1) Insertar > Imágenes > Este dispositivo
+  2) Selecciona el PNG desde la carpeta figs/
+  3) Arrástrala/ajústala con las manijas de las esquinas (mantén Shift para no deformarla)
